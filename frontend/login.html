@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - NovaMind</title>
+  <meta name="description" content="Sign in to NovaMind, the TechNova Solutions knowledge assistant.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <main class="auth-page">
+    <div class="card auth-card">
+      <div class="brand"><img src="/assets/logo.svg" alt="">NovaMind</div>
+      <p class="tagline">Ask questions about TechNova company documents and get answers with sources.</p>
+
+      <div id="notice" class="alert alert-info" role="status" hidden></div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="username" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <label class="small"><input id="show-password" type="checkbox"> Show password</label>
+        <div id="form-error" class="form-error" role="alert" aria-live="assertive"></div>
+        <button id="submit" class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+      <p class="hint center">Use the account your administrator gave you.</p>
+    </div>
+  </main>
+  <noscript><p class="boot">NovaMind needs JavaScript to run.</p></noscript>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
+</html>

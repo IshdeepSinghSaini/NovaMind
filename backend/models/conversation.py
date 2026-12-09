@@ -31,7 +31,9 @@ class Conversation(Base):
     )
 
     messages: Mapped[list["Message"]] = relationship(
-        back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
+        # ordered by id: both messages of one question are saved in one transaction and would
+        # share the same created_at, but ids always grow in the order they were saved
+        back_populates="conversation", cascade="all, delete-orphan", order_by="Message.id"
     )
 
 
@@ -47,6 +49,9 @@ class Message(Base):
     )
     sender: Mapped[str] = mapped_column(String(20), nullable=False)  # 'user' or 'assistant'
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # For assistant messages: answered | no_context | blocked (empty for the user's own messages).
+    # Added later with a safe, repeatable upgrade (see scripts/initialize_database.py).
+    status: Mapped[Optional[str]] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     conversation: Mapped["Conversation"] = relationship(back_populates="messages")

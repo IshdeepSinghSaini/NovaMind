@@ -97,7 +97,7 @@ class VectorStore:
         if not allowed or top_k <= 0:
             return []  # no permissions = no results (fail closed)
 
-        where = {"access_level": allowed[0]} if len(allowed) == 1 else {"access_level": {"$in": allowed}}
+        where = _access_filter(allowed)
         result = self.collection.query(
             query_embeddings=[query_embedding],
             n_results=top_k,
@@ -116,6 +116,32 @@ class VectorStore:
                 "metadata": meta,
             })
         return hits
+
+    def similarities(self, query_embedding, chunk_ids, allowed_access_levels):
+        """
+        Score SPECIFIC chunks against the question (used for chunks found by keyword search).
+        The same permission filter applies: chunks outside the allowed access levels are
+        simply not returned. Result: {chunk_id: {"score": 0.52, "metadata": {...}}}
+        """
+        allowed = sorted(set(allowed_access_levels or []))
+        ids = [chunk_vector_id(i) for i in chunk_ids]
+        if not allowed or not ids:
+            return {}
+        found = self.collection.get(ids=ids, where=_access_filter(allowed),
+                                    include=["embeddings", "metadatas"])
+        embeddings = found.get("embeddings")
+        scores = {}
+        for i, meta in enumerate(found["metadatas"]):
+            vector = embeddings[i]
+            # vectors have length 1, so the dot product IS the cosine similarity
+            score = sum(float(a) * float(b) for a, b in zip(query_embedding, vector))
+            scores[meta["chunk_id"]] = {"score": round(score, 4), "metadata": meta}
+        return scores
+
+
+def _access_filter(allowed):
+    """ChromaDB 'where' filter: access_level must be one of the allowed levels."""
+    return {"access_level": allowed[0]} if len(allowed) == 1 else {"access_level": {"$in": list(allowed)}}
 
 
 def _metadata(item):

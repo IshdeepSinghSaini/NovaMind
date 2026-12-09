@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NovaMind">
+  <rect width="64" height="64" rx="16" fill="#3555d6"/>
+  <path d="M14 22a8 8 0 0 1 8-8h20a8 8 0 0 1 8 8v13a8 8 0 0 1-8 8H31l-9 8v-8a8 8 0 0 1-8-8z" fill="#fff"/>
+  <path d="M32 20l2.6 6.4L41 29l-6.4 2.6L32 38l-2.6-6.4L23 29l6.4-2.6z" fill="#3555d6"/>
+</svg>

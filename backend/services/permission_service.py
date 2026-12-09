@@ -64,3 +64,31 @@ def visible_document_filters(user):
         Document.processing_status == "processed",
         Document.access_level.has(AccessLevel.name.in_(allowed)),
     ]
+
+
+# --------------------------------------------------- using documents as knowledge --
+# "Viewing" (above) lets an Admin MANAGE every document, even failed or switched-off ones.
+# "Retrieving" is stricter: a document may only feed an AI answer if it is active, fully
+# processed AND its access level is allowed. This applies to EVERY role, Admin included.
+
+def can_retrieve_document(user, document) -> bool:
+    """Second permission check of the search pipeline (done against PostgreSQL)."""
+    if user is None or document is None or not user.is_active:
+        return False
+    return (
+        bool(document.is_active)
+        and document.processing_status == "processed"
+        and document.access_level.name in allowed_access_levels(user)
+    )
+
+
+def retrievable_document_filters(user):
+    """SQL version of can_retrieve_document (used by the keyword search). Fails closed."""
+    allowed = allowed_access_levels(user)
+    if not allowed:
+        return [false()]
+    return [
+        Document.is_active.is_(True),
+        Document.processing_status == "processed",
+        Document.access_level.has(AccessLevel.name.in_(allowed)),
+    ]

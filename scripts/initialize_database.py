@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-from sqlalchemy import inspect, select  # noqa: E402
+from sqlalchemy import inspect, select, text  # noqa: E402
 
 import models  # noqa: E402,F401  (loads every table definition)
 from database import Base, SessionLocal, engine  # noqa: E402
@@ -49,6 +49,22 @@ ROLE_ACCESS = {
     "Finance": ["Public", "Employee", "Finance"],
     "IT": ["Public", "Employee", "IT"],
 }
+
+
+# Changes to tables that ALREADY exist. create_all() only creates missing tables, it never alters
+# existing ones, so new columns are added here. Every statement must be safe to repeat
+# ("IF NOT EXISTS"), because this script runs again whenever someone sets up or updates the project.
+SCHEMA_UPGRADES = [
+    # Phase 10: remember whether an assistant message was answered, not found or blocked
+    "ALTER TABLE messages ADD COLUMN IF NOT EXISTS status VARCHAR(20)",
+]
+
+
+def apply_schema_upgrades():
+    with engine.begin() as connection:
+        for statement in SCHEMA_UPGRADES:
+            connection.execute(text(statement))
+    return len(SCHEMA_UPGRADES)
 
 
 def get_or_create(session, model, name, **extra):
@@ -84,6 +100,7 @@ def main():
         Base.metadata.drop_all(engine)
 
     Base.metadata.create_all(engine)
+    print(f"Schema upgrades checked: {apply_schema_upgrades()}")
     tables = sorted(inspect(engine).get_table_names())
     print(f"Tables ready ({len(tables)}): {', '.join(tables)}")
 

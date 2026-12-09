@@ -83,7 +83,7 @@ def _lookup(db, model, name, label):
 
 def ingest_file(db, source_path, *, original_filename, department, access_level,
                 uploaded_by=None, title=None, doc_code=None, version=None,
-                document_type=None, doc_created_date=None, upload_dir=None):
+                document_type=None, doc_created_date=None, upload_dir=None, vector_store=None):
     """
     Add one file to the system. 'department' and 'access_level' are REQUIRED and come
     from the admin (never from the text inside the document - a document must not be
@@ -142,7 +142,8 @@ def ingest_file(db, source_path, *, original_filename, department, access_level,
         raise
 
     return process_document(db, document, upload_dir=upload_dir,
-                            title_given=bool(title), version_given=bool(version))
+                            title_given=bool(title), version_given=bool(version),
+                            vector_store=vector_store)
 
 
 # --------------------------------------------------------------- process --

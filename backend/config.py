@@ -69,6 +69,17 @@ class Config:
     EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "32"))
     CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "novamind_chunks")
 
+    # ---- Retrieval (finding the best chunks for a question) ----
+    RETRIEVAL_TOP_K = int(os.getenv("RETRIEVAL_TOP_K", "5"))               # chunks sent onward
+    RETRIEVAL_CANDIDATES = int(os.getenv("RETRIEVAL_CANDIDATES", "12"))    # chunks looked at first
+    RETRIEVAL_MIN_SCORE = float(os.getenv("RETRIEVAL_MIN_SCORE", "0.42"))  # fallback gate (meaning score)
+    RETRIEVAL_HYBRID = os.getenv("RETRIEVAL_HYBRID", "true").lower() == "true"    # meaning + keywords
+    RETRIEVAL_RERANK = os.getenv("RETRIEVAL_RERANK", "true").lower() == "true"    # cross-encoder gate
+    RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+    RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "-4.5"))  # below this = not relevant
+    RRF_K = 60                  # constant of "reciprocal rank fusion" (60 is the standard value)
+    MAX_QUERY_CHARS = 1000      # longest question we accept
+
     # ---- Folders ----
     DATA_DIR = BASE_DIR / "data"
     UPLOAD_DIR = DATA_DIR / "uploads"
@@ -79,4 +90,11 @@ class Config:
     # ---- AI (used from Phase 9) ----
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash")  # used if the main one is busy
+    LLM_TIMEOUT_SECONDS = int(os.getenv("LLM_TIMEOUT_SECONDS", "30"))      # wait this long for one reply
+    LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))               # extra tries when Google is busy
+    LLM_TOTAL_TIMEOUT_SECONDS = int(os.getenv("LLM_TOTAL_TIMEOUT_SECONDS", "60"))  # all tries and models together
+    LLM_MAX_OUTPUT_TOKENS = int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "1024"))  # longest answer (incl. "thinking")
+    LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.1"))           # low = factual, not creative
+    MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", "9000"))        # most source text sent per question

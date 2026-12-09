@@ -26,5 +26,8 @@ pymupdf==2.1
 sentence-transformers==6.3.0
 chromadb==1.5.9
 
+# Talking to the Gemini API (a plain HTTP client; it was already installed by other packages)
+requests==2.34.2
+
 # Automatic tests
 pytest==9.2.0

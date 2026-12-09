@@ -98,6 +98,19 @@ def validate_upload_form(form):
     return values, None
 
 
+def like_pattern(text):
+    """Turn search text into a LIKE pattern where '%' and '_' mean themselves, not 'anything'."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def validate_conversation_title(data):
+    """Check the body of a rename request. Returns (title, None) or (None, "error message")."""
+    if not isinstance(data, dict):
+        return None, "Request body must be JSON."
+    title, error = _text(data.get("title"), "Title", 120, required=True)
+    return (None, error) if error else (title, None)
+
+
 def validate_document_update(data):
     """
     Check a PATCH body. Only a fixed list of fields may be changed (so nobody can set

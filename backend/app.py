@@ -27,27 +27,63 @@ def create_app(overrides=None):
 
     # ---- Routes ----
     from routes.auth_routes import auth_bp
+    from routes.chat_routes import chat_bp
     from routes.document_routes import document_bp
+    from routes.frontend_routes import frontend_bp
+    from routes.search_routes import search_bp
     from routes.user_routes import user_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(user_bp)
     app.register_blueprint(document_bp)
+    app.register_blueprint(search_bp)
+    app.register_blueprint(chat_bp)
+    app.register_blueprint(frontend_bp)    # the website; its catch-all route is registered last
+
+    app.after_request(add_security_headers)
 
     register_error_handlers(app)
 
     @app.get("/api/health")
     def health():
         """A simple 'are you alive?' check for the server and the database."""
+        from services.retrieval_service import models_ready
+
         db_ok, db_info = check_connection()
         return jsonify({
             "app": "NovaMind",
             "server": "running",
             "database": "connected" if db_ok else "not connected",
             "database_info": db_info,
+            # "loading" for the first minute or two after the server starts (the AI models load)
+            "search_models": "ready" if models_ready() else "loading",
         }), (200 if db_ok else 500)
 
     return app
+
+
+# What a page is allowed to load. Everything must come from our own server:
+# no inline scripts or styles (so injected code cannot run), no other websites, no plugins,
+# and the page cannot be placed inside another site's frame (clickjacking).
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+    "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+def add_security_headers(response):
+    """Safe browser defaults on every response."""
+    from flask import request
+
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")          # do not guess file types
+    response.headers.setdefault("X-Frame-Options", "DENY")                    # no framing by other sites
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if response.mimetype == "text/html":
+        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    if request.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")              # private data is never cached
+    return response
 
 
 def register_error_handlers(app):
@@ -94,5 +130,15 @@ def register_error_handlers(app):
 
 
 if __name__ == "__main__":
+    import os
+    import threading
+
     app = create_app()
+    # Load the AI models in the background so the first question is not slow. The server
+    # accepts requests immediately. (With the auto-reloader, only the real server process
+    # does this, not its parent.)
+    if not Config.DEBUG or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        from services.retrieval_service import warm_up_models
+
+        threading.Thread(target=warm_up_models, daemon=True).start()
     app.run(host="127.0.0.1", port=5000, debug=Config.DEBUG)

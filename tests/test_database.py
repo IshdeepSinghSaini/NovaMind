@@ -30,6 +30,11 @@ def test_all_tables_exist():
     assert EXPECTED_TABLES <= set(inspect(engine).get_table_names())
 
 
+def test_messages_have_the_status_column_added_by_the_schema_upgrade():
+    columns = {c["name"] for c in inspect(engine).get_columns("messages")}
+    assert "status" in columns, "run scripts/initialize_database.py to apply the schema upgrade"
+
+
 def test_rbac_rules_are_correct(db_session):
     for role_name, expected_levels in EXPECTED_RBAC.items():
         role = db_session.scalar(select(Role).where(Role.name == role_name))

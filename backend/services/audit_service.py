@@ -27,6 +27,11 @@ DOCUMENT_REPROCESSED = "DOCUMENT_REPROCESSED"
 DOCUMENT_REPLACED = "DOCUMENT_REPLACED"
 DOCUMENT_DELETED = "DOCUMENT_DELETED"
 DOCUMENT_VIEWED = "DOCUMENT_VIEWED"
+QUESTION_BLOCKED = "QUESTION_BLOCKED"                       # prompt-injection attempt in a question
+DOCUMENT_INJECTION_QUARANTINED = "DOCUMENT_INJECTION_QUARANTINED"  # poisoned text found in a document
+ANSWER_FAILED = "ANSWER_FAILED"                             # the AI call failed
+ANSWER_BLOCKED = "ANSWER_BLOCKED"                           # the AI's answer was discarded (prompt leak)
+ANSWER_REDACTED = "ANSWER_REDACTED"                         # a secret-looking text was removed
 
 
 def _client_ip():
