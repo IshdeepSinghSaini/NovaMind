@@ -1,0 +1,23 @@
+/* admin.css - Users, Question history and Audit log pages (on top of main.css) */
+
+.toolbar label.inline { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.toolbar label.inline .input { max-width: 160px; }
+.toolbar .grow { flex: 1 1 220px; }
+
+td.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 220px; max-width: 520px; }
+td.nowrap, th.nowrap { white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
+
+/* the one-time temporary password */
+.secret { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+.secret .input { font-family: var(--mono); font-size: 18px; letter-spacing: .04em; font-weight: 600; }
+
+pre.json {
+  margin: 8px 0 0; padding: 12px; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); overflow: auto; max-height: 260px; font-family: var(--mono); font-size: 13px;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+.you { margin-left: 6px; }
+button[disabled].btn-icon { opacity: .35; cursor: not-allowed; }

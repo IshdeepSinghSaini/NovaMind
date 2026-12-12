@@ -17,13 +17,15 @@ class FakeLLM:
         self.reply = DEFAULT_REPLY if reply is None else reply   # a dict, or a function (system, user) -> dict
         self.error = error                                         # an exception to raise instead
         self.calls = []                                            # list of (system_prompt, user_prompt)
+        self.options = []                                          # the extra limits of each call
 
     @property
     def prompts(self):
         return [user for _system, user in self.calls]
 
-    def generate_json(self, system_prompt, user_prompt, schema):
+    def generate_json(self, system_prompt, user_prompt, schema, **options):
         self.calls.append((system_prompt, user_prompt))
+        self.options.append(options)                               # e.g. total_timeout for the follow-up rewrite
         if self.error is not None:
             raise self.error
         data = self.reply(system_prompt, user_prompt) if callable(self.reply) else self.reply

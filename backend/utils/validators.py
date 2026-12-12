@@ -111,6 +111,104 @@ def validate_conversation_title(data):
     return (None, error) if error else (title, None)
 
 
+# ----------------------------------------------------------------- users --
+
+USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{2,49}$")
+EDITABLE_USER_FIELDS = {"role", "is_active", "full_name"}
+MIN_NEW_PASSWORD_LENGTH = 10
+
+
+def validate_new_user(data):
+    """Check the body of 'create user'. Returns (values, None) or (None, "error message")."""
+    if not isinstance(data, dict):
+        return None, "Request body must be JSON."
+    unknown = sorted(set(data) - {"full_name", "email", "role", "username"})
+    if unknown:
+        return None, "These fields are not allowed: " + ", ".join(unknown) + "."
+
+    full_name, error = _text(data.get("full_name"), "Full name", 100, required=True)
+    if error:
+        return None, error
+    role, error = _text(data.get("role"), "Role", 50, required=True)
+    if error:
+        return None, error
+
+    email = data.get("email")
+    if not isinstance(email, str) or not email.strip():
+        return None, "Email is required."
+    email = email.strip().lower()
+    if len(email) > MAX_EMAIL_LENGTH or not EMAIL_PATTERN.match(email):
+        return None, "Please enter a valid email address."
+
+    values = {"full_name": full_name, "email": email, "role": role}
+    username = data.get("username")
+    if username is not None:
+        if not isinstance(username, str):
+            return None, "Username must be text."
+        username = username.strip().lower()
+        if username:                                   # blank means "choose one for me"
+            if not USERNAME_PATTERN.match(username):
+                return None, "Username may use lowercase letters, numbers, dots, dashes and underscores (3 to 50 characters)."
+            values["username"] = username
+    return values, None
+
+
+def validate_user_update(data):
+    """Check a PATCH body for a user. Only role, is_active and full_name can change."""
+    if not isinstance(data, dict):
+        return None, "Request body must be JSON."
+    unknown = sorted(set(data) - EDITABLE_USER_FIELDS)
+    if unknown:
+        return None, "These fields cannot be changed: " + ", ".join(unknown) + "."
+    if not data:
+        return None, "No changes were given."
+
+    changes = {}
+    if "role" in data:
+        role, error = _text(data["role"], "Role", 50, required=True)
+        if error:
+            return None, error
+        changes["role"] = role
+    if "full_name" in data:
+        name, error = _text(data["full_name"], "Full name", 100, required=True)
+        if error:
+            return None, error
+        changes["full_name"] = name
+    if "is_active" in data:
+        if not isinstance(data["is_active"], bool):
+            return None, "is_active must be true or false."
+        changes["is_active"] = data["is_active"]
+    return changes, None
+
+
+def validate_password_change(data):
+    """Check the body of 'change my password'. Returns (current, new, None) or (None, None, error)."""
+    if not isinstance(data, dict):
+        return None, None, "Request body must be JSON."
+    current, new = data.get("current_password"), data.get("new_password")
+    if not isinstance(current, str) or not isinstance(new, str) or not current or not new:
+        return None, None, "Your current password and a new password are required."
+    if len(current) > MAX_PASSWORD_LENGTH or len(new) > MAX_PASSWORD_LENGTH:
+        return None, None, "Password is too long."
+    if len(new) < MIN_NEW_PASSWORD_LENGTH:
+        return None, None, f"The new password must be at least {MIN_NEW_PASSWORD_LENGTH} characters long."
+    if new == current:
+        return None, None, "The new password must be different from the current one."
+    return current, new, None
+
+
+def parse_day(value, label):
+    """'2026-03-05' -> a date. Returns (date_or_None, error_or_None). Empty means 'not given'."""
+    from datetime import date
+
+    if value is None or not str(value).strip():
+        return None, None
+    try:
+        return date.fromisoformat(str(value).strip()), None
+    except ValueError:
+        return None, f"'{label}' must be a date like 2026-03-05."
+
+
 def validate_document_update(data):
     """
     Check a PATCH body. Only a fixed list of fields may be changed (so nobody can set

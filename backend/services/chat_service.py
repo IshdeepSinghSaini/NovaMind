@@ -4,13 +4,16 @@ chat_service.py - Chat history: conversations, messages and their citations.
 How a question is saved:
     ask_in_conversation()
       1. use the user's own conversation (or start a new one: "new chat")
-      2. get the answer from rag_service (the AI flow)
+      2. get the answer from rag_service (the AI flow). In an existing conversation the earlier answered
+         pairs go along, so a follow-up like "And for new joiners?" can be understood (see rag/followup.py)
       3. if it FAILED (AI service down) -> save nothing (no empty chats; the user just retries)
          otherwise save the question and the answer as two messages, with the answer's citations
 
 Privacy rules:
 - A conversation belongs to ONE user. Everyone else, including Admin, gets "not found".
   (Admins see statistics in query_logs, not other people's chats.)
+- Follow-up memory only ever reads messages of the SAME conversation, which has just been checked to
+  belong to the asking user.
 - When an old chat is opened, every citation is checked AGAIN against the user's CURRENT
   permissions. If the document was later restricted or deleted, the answer text stays (it
   cannot be taken back) but the source excerpt and the file link are hidden.
@@ -23,7 +26,10 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
 
+from config import Config
+
 from models import Conversation, Document, Message, MessageCitation
+from rag import followup
 from services import rag_service
 from services.permission_service import can_view_document
 from services.retrieval_service import normalize_query
@@ -63,6 +69,16 @@ def get_own_conversation(db, user, conversation_id):
                                                 Conversation.user_id == user.id))
 
 
+def recent_turns(db, conversation):
+    """
+    The earlier (question, answer) pairs of this conversation that a follow-up may refer to, oldest first.
+    The caller has already checked that the conversation belongs to the asking user.
+    """
+    newest = db.scalars(select(Message).where(Message.conversation_id == conversation.id)
+                        .order_by(Message.id.desc()).limit(4 * max(1, Config.FOLLOWUP_HISTORY_PAIRS))).all()
+    return followup.build_turns(list(reversed(newest)))
+
+
 def count_messages(db, conversation_id):
     return db.scalar(select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id))
 
@@ -76,13 +92,14 @@ def ask_in_conversation(db, user, question, *, conversation_id=None, top_k=None,
     """
     question = normalize_query(question)               # refuse bad questions before creating anything
 
-    conversation, created = None, False
+    conversation, created, history = None, False, None
     if conversation_id is not None:
         conversation = get_own_conversation(db, user, conversation_id)
         if conversation is None:
             raise ConversationNotFound()
         if count_messages(db, conversation.id) >= MAX_MESSAGES_PER_CONVERSATION:
             raise ConversationFull()
+        history = recent_turns(db, conversation) if Config.FOLLOWUP_ENABLED else None
     else:
         conversation = Conversation(user_id=user.id, title=make_title(question))
         db.add(conversation)
@@ -91,7 +108,7 @@ def ask_in_conversation(db, user, question, *, conversation_id=None, top_k=None,
 
     try:
         answer = rag_service.answer_question(db, user, question, top_k=top_k, llm=llm, store=store,
-                                             conversation_id=conversation.id)
+                                             conversation_id=conversation.id, history=history)
     except Exception:
         db.rollback()
         if created:

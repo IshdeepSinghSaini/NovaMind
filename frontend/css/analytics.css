@@ -1,0 +1,23 @@
+/* analytics.css - only what the Analytics page needs on top of main.css */
+
+.chart-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-top: 16px; }
+.chart-grid > .card + .card { margin-top: 0; }
+.chart-grid > .card { min-width: 0; }                 /* lets a chart shrink instead of pushing the page wider */
+
+.page-head .actions .select { width: auto; min-width: 150px; }   /* the dropdown and Refresh sit side by side */
+
+.chart-box { position: relative; height: 300px; min-width: 0; }
+.chart-box canvas { max-width: 100%; }
+
+.kpis { margin-bottom: 16px; }
+.kpis .stat .label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.kpis .stat .hint { margin-top: 2px; }
+
+.section-title { margin: 28px 0 12px; font-size: 16px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+
+details.table-view { margin-top: 14px; }
+details.table-view summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14px; }
+details.table-view .table-wrap { margin-top: 10px; }
+
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.zero { color: var(--muted); }

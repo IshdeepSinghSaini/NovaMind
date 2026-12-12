@@ -89,7 +89,7 @@ export function badge(text, kind = "") {
   return el("span", { class: `badge${kind ? " badge-" + kind : ""}`, text });
 }
 
-const STATUS_KIND = { processed: "ok", failed: "bad", pending: "warn", processing: "warn" };
+const STATUS_KIND = { processed: "ok", failed: "bad", pending: "warn", processing: "warn", answered: "ok", no_context: "warn", blocked: "bad", error: "bad" };
 export function statusBadge(status) {
   return badge(status, STATUS_KIND[status] || "");
 }
@@ -97,6 +97,23 @@ export function statusBadge(status) {
 const LEVEL_KIND = { Public: "info", Employee: "primary", HR: "warn", Finance: "warn", IT: "warn" };
 export function levelBadge(level) {
   return badge(level, LEVEL_KIND[level] || "");
+}
+
+// ---------------------------------------------------------------- paging --
+
+/**
+ * "Showing 1-25 of 130 users   [Previous] Page 1 of 6 [Next]".
+ * data = the page answer from the backend (page, page_size, total, total_pages); shown = how many rows are on this page;
+ * noun = a regular singular word ("user"). (format.js imports this file, so it can not be imported here.)
+ */
+export function pagination(data, shown, noun, goTo) {
+  const first = data.total ? (data.page - 1) * data.page_size + 1 : 0;
+  return el("div", { class: "pagination" },
+    el("span", { class: "muted", text: `Showing ${first}-${first + shown - (shown ? 1 : 0)} of ${data.total} ${noun}${data.total === 1 ? "" : "s"}` }),
+    el("div", { class: "actions" },
+      el("button", { type: "button", class: "btn btn-sm", disabled: data.page <= 1, onclick: () => goTo(data.page - 1) }, "Previous"),
+      el("span", { class: "muted", text: `Page ${data.page} of ${data.total_pages}` }),
+      el("button", { type: "button", class: "btn btn-sm", disabled: data.page >= data.total_pages, onclick: () => goTo(data.page + 1) }, "Next")));
 }
 
 // ------------------------------------------------------------ loading/empty --

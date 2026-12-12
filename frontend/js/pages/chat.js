@@ -49,9 +49,11 @@ const composerError = el("div", { class: "form-error", role: "alert" });
 const sendButton = el("button", { type: "button", class: "btn btn-primary", "aria-label": "Send question", onclick: submitQuestion }, icon("send", 18), "Ask");
 
 const banner = el("div", { class: "banner" });
+const narrowScreen = window.matchMedia("(max-width: 900px)");      // on a phone the chat list slides over the page; on a computer it is a column you can hide
 const thread = el("section", { class: "thread" },
   el("div", { class: "thread-head" },
-    el("button", { type: "button", class: "btn btn-sm show-convos", onclick: () => convos.classList.toggle("open") }, icon("list", 16), "Chats"),
+    el("button", { type: "button", class: "btn btn-sm show-convos", "aria-label": "Show or hide the chat list",
+      onclick: () => (narrowScreen.matches ? convos.classList.toggle("open") : chatRoot.classList.toggle("collapsed")) }, icon("list", 16), "Chats"),
     titleBox),
   banner,
   messagesBox,
@@ -59,7 +61,8 @@ const thread = el("section", { class: "thread" },
     el("div", { class: "composer-row" }, input, sendButton),
     el("div", { class: "composer-foot" }, composerError, counter))));
 
-content.append(el("div", { class: "chat" }, convos, thread));
+const chatRoot = el("div", { class: "chat" }, convos, thread);
+content.append(chatRoot);
 
 // -------------------------------------------------------- message building --
 
@@ -112,6 +115,13 @@ function howItWasFound(data) {
 function assistantMessage({ content: text, status, citations = [], fresh = null, onRetry = null }) {
   const kind = { no_context: "notfound", blocked: "blocked", error: "failed" }[status] || "";
   const bubble = el("div", { class: `bubble ${kind}`.trim() }, renderAnswer(text));
+
+  // A short follow-up like "And for new joiners?" was turned into a full question before searching: show it,
+  // so the person can see how it was understood (and rephrase if that is not what they meant).
+  const standalone = fresh && fresh.followup && fresh.followup.standalone_question;
+  if (standalone) {
+    bubble.append(el("p", { class: "hint-line followup-note", text: `Understood as: "${standalone}"` }));
+  }
 
   if (status === "no_context") {
     bubble.append(el("p", { class: "hint-line", text: "Try rephrasing your question, or ask about a topic covered by the company documents." }));

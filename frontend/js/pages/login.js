@@ -6,7 +6,8 @@
  */
 
 import { api, ApiError } from "/js/api.js";
-import { busy } from "/js/ui.js";
+import { busy, el } from "/js/ui.js";
+import { themeButton } from "/js/theme.js";
 
 const form = document.getElementById("login-form");
 const emailInput = document.getElementById("email");
@@ -15,6 +16,7 @@ const errorBox = document.getElementById("form-error");
 const notice = document.getElementById("notice");
 const submit = document.getElementById("submit");
 const params = new URLSearchParams(location.search);
+document.body.append(el("div", { class: "theme-corner" }, themeButton()));      // light / dark, also before signing in
 
 /** Where to go after signing in. Only addresses on this site are accepted. */
 function destination() {

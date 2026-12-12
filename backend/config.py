@@ -98,3 +98,9 @@ class Config:
     LLM_MAX_OUTPUT_TOKENS = int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "1024"))  # longest answer (incl. "thinking")
     LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.1"))           # low = factual, not creative
     MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", "9000"))        # most source text sent per question
+
+    # ---- Follow-up questions (Phase 14): "And for new joiners?" is rewritten into a full question ----
+    FOLLOWUP_ENABLED = os.getenv("FOLLOWUP_ENABLED", "true").lower() == "true"
+    FOLLOWUP_HISTORY_PAIRS = int(os.getenv("FOLLOWUP_HISTORY_PAIRS", "3"))          # how many earlier question+answer pairs the rewrite may read
+    FOLLOWUP_TIMEOUT_SECONDS = int(os.getenv("FOLLOWUP_TIMEOUT_SECONDS", "15"))     # the rewrite gets this long in total, then we use the original question
+    FOLLOWUP_MAX_CHARS = 500                                                       # a rewritten question longer than this is not trusted

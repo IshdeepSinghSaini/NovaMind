@@ -4,6 +4,7 @@ auth_routes.py - Login, logout, and "who am I?".
     POST /api/auth/login   {email, password} -> sets the login cookie
     POST /api/auth/logout                     -> removes the login cookie
     GET  /api/auth/me                         -> the logged-in user's details
+    POST /api/auth/change-password            {current_password, new_password} -> changes YOUR password
 """
 
 import secrets
@@ -20,9 +21,10 @@ from database import get_db
 from extensions import limiter
 from models import User
 from services import audit_service as audit
+from services import user_service
 from utils.auth import login_required
 from utils.security import hash_password, verify_password
-from utils.validators import validate_login_input
+from utils.validators import validate_login_input, validate_password_change
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -91,6 +93,24 @@ def logout():
 
     response = jsonify({"message": "Logged out."})
     unset_jwt_cookies(response)
+    return response, 200
+
+
+@auth_bp.post("/change-password")
+@limiter.limit("5 per minute")
+@login_required
+def change_password():
+    current, new, error = validate_password_change(request.get_json(silent=True))
+    if error:
+        return jsonify({"error": error}), 400
+    user = g.current_user
+    try:
+        user_service.change_own_password(get_db(), user, current, new)
+    except user_service.UserError as problem:
+        return jsonify({"error": str(problem)}), problem.status
+    # Every older login token is refused from now on, so give THIS browser a fresh one and keep it signed in
+    response = jsonify({"message": "Your password was changed."})
+    set_access_cookies(response, create_access_token(identity=str(user.id)))
     return response, 200
 
 

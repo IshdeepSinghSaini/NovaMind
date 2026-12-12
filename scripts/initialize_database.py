@@ -57,6 +57,11 @@ ROLE_ACCESS = {
 SCHEMA_UPGRADES = [
     # Phase 10: remember whether an assistant message was answered, not found or blocked
     "ALTER TABLE messages ADD COLUMN IF NOT EXISTS status VARCHAR(20)",
+    # Phase 13: when the password last changed. Login tokens issued BEFORE this moment stop working,
+    # so resetting a password also ends any session an intruder might already have.
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ",
+    # Phase 14: what a follow-up question was rewritten to before searching
+    "ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS search_text TEXT",
 ]
 
 

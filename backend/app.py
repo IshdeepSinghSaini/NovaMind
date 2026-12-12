@@ -26,6 +26,8 @@ def create_app(overrides=None):
     app.teardown_appcontext(close_db)  # close the DB session after every request
 
     # ---- Routes ----
+    from routes.admin_routes import admin_bp
+    from routes.analytics_routes import analytics_bp
     from routes.auth_routes import auth_bp
     from routes.chat_routes import chat_bp
     from routes.document_routes import document_bp
@@ -38,6 +40,8 @@ def create_app(overrides=None):
     app.register_blueprint(document_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(analytics_bp)
+    app.register_blueprint(admin_bp)
     app.register_blueprint(frontend_bp)    # the website; its catch-all route is registered last
 
     app.after_request(add_security_headers)
@@ -141,4 +145,6 @@ if __name__ == "__main__":
         from services.retrieval_service import warm_up_models
 
         threading.Thread(target=warm_up_models, daemon=True).start()
-    app.run(host="127.0.0.1", port=5000, debug=Config.DEBUG)
+    # PORT in .env or the environment changes the port (default 5000), so two copies can run side by side.
+    # The server only listens on this computer (127.0.0.1): nobody else on the network can reach it.
+    app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=Config.DEBUG)

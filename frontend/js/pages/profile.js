@@ -6,7 +6,7 @@
 
 import { api, query } from "/js/api.js";
 import { initPage } from "/js/layout.js";
-import { badge, el, loadInto, levelBadge } from "/js/ui.js";
+import { badge, busy, el, loadInto, levelBadge, toast } from "/js/ui.js";
 import { formatDate, plural } from "/js/format.js";
 import { icon } from "/js/icons.js";
 
@@ -29,6 +29,42 @@ content.append(
       return box;
     })())),
 );
+
+// ---------- change your own password ----------
+// The backend checks the current password, the length and that it is different. After a change every
+// OTHER device you are signed in on is signed out; this browser gets a fresh sign-in and stays.
+const MIN_PASSWORD = 10;
+const passwordInput = (label, autocomplete) => el("input", { class: "input", type: "password", autocomplete, maxlength: "128", "aria-label": label });
+const currentPassword = passwordInput("Current password", "current-password");
+const newPassword = passwordInput("New password", "new-password");
+const repeatPassword = passwordInput("Repeat the new password", "new-password");
+const passwordProblem = el("div", { class: "form-error", role: "alert" });
+const passwordButton = el("button", { type: "submit", class: "btn btn-primary" }, "Change password");
+const passwordField = (label, control, hint) => el("div", { class: "field" }, el("label", { text: label }), control, hint ? el("div", { class: "hint", text: hint }) : null);
+
+const passwordForm = el("form", { novalidate: true },
+  passwordField("Current password", currentPassword),
+  passwordField("New password", newPassword, `At least ${MIN_PASSWORD} characters. Use something you do not use anywhere else.`),
+  passwordField("Repeat the new password", repeatPassword),
+  passwordProblem, passwordButton);
+passwordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  passwordProblem.textContent = "";
+  if (!currentPassword.value) { passwordProblem.textContent = "Please enter your current password."; currentPassword.focus(); return; }
+  if (newPassword.value.length < MIN_PASSWORD) { passwordProblem.textContent = `The new password must be at least ${MIN_PASSWORD} characters long.`; newPassword.focus(); return; }
+  if (newPassword.value !== repeatPassword.value) { passwordProblem.textContent = "The two new passwords are not the same."; repeatPassword.focus(); return; }
+  busy(passwordButton, true, "Changing...");
+  try {
+    await api.post("/api/auth/change-password", { current_password: currentPassword.value, new_password: newPassword.value });
+    passwordForm.reset();
+    toast("Your password was changed. Your other devices were signed out.", "success");
+  } catch (error) {
+    passwordProblem.textContent = error.message;
+  } finally {
+    busy(passwordButton, false);
+  }
+});
+content.append(el("div", { class: "card" }, el("div", { class: "card-title" }, el("h2", { text: "Change password" })), passwordForm));
 
 const accessBox = el("div");
 content.append(el("div", { class: "card" }, el("div", { class: "card-title" }, el("h2", { text: "What you can read" })), accessBox));

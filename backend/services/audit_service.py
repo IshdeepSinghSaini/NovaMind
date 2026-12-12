@@ -32,6 +32,14 @@ DOCUMENT_INJECTION_QUARANTINED = "DOCUMENT_INJECTION_QUARANTINED"  # poisoned te
 ANSWER_FAILED = "ANSWER_FAILED"                             # the AI call failed
 ANSWER_BLOCKED = "ANSWER_BLOCKED"                           # the AI's answer was discarded (prompt leak)
 ANSWER_REDACTED = "ANSWER_REDACTED"                         # a secret-looking text was removed
+FOLLOWUP_REWRITE_REJECTED = "FOLLOWUP_REWRITE_REJECTED"     # the AI's rewrite of a follow-up looked unsafe: the original was used
+USER_CREATED = "USER_CREATED"
+USER_UPDATED = "USER_UPDATED"                               # name changed
+USER_ROLE_CHANGED = "USER_ROLE_CHANGED"
+USER_DEACTIVATED = "USER_DEACTIVATED"
+USER_ACTIVATED = "USER_ACTIVATED"
+USER_PASSWORD_RESET = "USER_PASSWORD_RESET"                 # an admin set a new temporary password
+PASSWORD_CHANGED = "PASSWORD_CHANGED"                       # people changed their own password
 
 
 def _client_ip():

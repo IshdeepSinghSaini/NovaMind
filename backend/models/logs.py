@@ -41,6 +41,9 @@ class QueryLog(Base):
         ForeignKey("conversations.id", ondelete="SET NULL")
     )
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # What was REALLY searched for when a follow-up ("And for new joiners?") was rewritten into a full question.
+    # NULL = the question was searched as typed.
+    search_text: Mapped[Optional[str]] = mapped_column(Text)
     retrieval_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     top_score: Mapped[Optional[float]] = mapped_column(Float)
     response_status: Mapped[str] = mapped_column(String(20), nullable=False)

@@ -1,0 +1,17 @@
+/* dashboard.css - the greeting card, the number tiles and the two-column row (on top of main.css) */
+
+.hero { padding: 24px; border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
+.hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.hero h1 { font-size: 26px; }
+.hero p { margin: 6px 0 0; max-width: 560px; }
+.hero-actions { margin-top: 18px; }
+
+.stat-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 16px 0; }
+.stat-row:empty { display: none; }
+.stat-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.stat-tile .value { font-size: 28px; font-weight: 700; line-height: 1.2; }
+.stat-tile .label { font-weight: 600; font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-bottom: 16px; }
+
+.chips + .hint { margin-top: 12px; }

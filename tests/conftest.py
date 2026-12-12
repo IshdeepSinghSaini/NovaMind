@@ -110,7 +110,7 @@ def api(tmp_path, monkeypatch, _use_temp_vector_store):
     from app import create_app
     from config import Config
     from extensions import limiter
-    from models import AuditLog, Document, Role, User
+    from models import AuditLog, Conversation, Document, QueryLog, Role, User
     from utils.security import hash_password
 
     monkeypatch.setattr(Config, "UPLOAD_DIR", tmp_path)
@@ -125,6 +125,8 @@ def api(tmp_path, monkeypatch, _use_temp_vector_store):
     db = Session()
     db.execute(delete(Document))
     db.execute(delete(AuditLog))  # so tests only see the audit rows THEY cause (undone at the end)
+    db.execute(delete(QueryLog))  # same for the question log (the analytics tests count exact numbers)
+    db.execute(delete(Conversation))  # and for real chats (their messages and citations go with them); undone at the end
     password = "Test-" + secrets.token_urlsafe(10)
     pw_hash = hash_password(password)
     roles = {r.name: r for r in db.scalars(select(Role))}

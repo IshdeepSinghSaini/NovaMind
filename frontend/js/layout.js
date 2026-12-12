@@ -12,6 +12,7 @@
 import { api, ApiError } from "/js/api.js";
 import { badge, clear, el, errorAlert, toast } from "/js/ui.js";
 import { icon } from "/js/icons.js";
+import { themeButton } from "/js/theme.js";
 
 // Only pages that really exist and have a working backend are listed here.
 const MENU = [
@@ -19,6 +20,10 @@ const MENU = [
   { href: "/chat.html", label: "Ask NovaMind", icon: "chat" },
   { href: "/documents.html", label: "Documents", icon: "file" },
   { href: "/upload.html", label: "Upload", icon: "upload", roles: ["Admin"] },
+  { href: "/analytics.html", label: "Analytics", icon: "chart", roles: ["Admin"] },
+  { href: "/users.html", label: "Users", icon: "users", roles: ["Admin"] },
+  { href: "/history.html", label: "Question history", icon: "history", roles: ["Admin"] },
+  { href: "/audit.html", label: "Audit log", icon: "shield", roles: ["Admin"] },
   { href: "/profile.html", label: "Profile", icon: "user" },
 ];
 
@@ -50,7 +55,9 @@ export async function initPage({ title, adminOnly = false, flush = false }) {
     el("div", { class: "user-card" },
       el("div", {}, el("div", { class: "name", text: user.full_name }), el("div", { class: "muted small", text: user.email })),
       el("div", {}, badge(user.role, "primary")),
-      el("button", { type: "button", class: "btn btn-sm", onclick: signOut }, icon("logout", 16), "Sign out")),
+      el("div", { class: "user-actions" },
+        el("button", { type: "button", class: "btn btn-sm", onclick: signOut }, icon("logout", 16), "Sign out"),
+        themeButton())),
   );
 
   const scrim = el("div", { class: "scrim" });
@@ -61,7 +68,8 @@ export async function initPage({ title, adminOnly = false, flush = false }) {
   const content = el("div", { class: flush ? "content flush" : "content", id: "content" });
   const topbar = el("header", { class: "topbar" },
     el("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": "Open the menu", onclick: () => toggle(true) }, icon("menu", 20)),
-    el("span", { text: title }));
+    el("span", { text: title, class: "grow" }),
+    themeButton({ label: false, extraClass: "btn-ghost btn-icon" }));
 
   clear(app).append(el("div", { class: "app" }, sidebar, el("div", { class: "main" }, topbar, el("main", {}, content))), scrim);
   return { user, content };

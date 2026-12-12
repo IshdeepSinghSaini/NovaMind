@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 PAGES = sorted(p.name for p in FRONTEND.glob("*.html"))
 JS_FILES = sorted(FRONTEND.glob("js/**/*.js"))
-EXPECTED_PAGES = {"login.html", "dashboard.html", "chat.html", "documents.html", "upload.html", "profile.html"}
+EXPECTED_PAGES = {"login.html", "dashboard.html", "chat.html", "documents.html", "upload.html", "profile.html", "analytics.html",
+                  "users.html", "history.html", "audit.html"}
 
 
 @pytest.fixture(scope="module")
@@ -161,7 +162,12 @@ def test_pages_have_no_inline_code_or_styles(page):
         for name in attrs:
             assert not name.startswith("on"), f"inline event handler {name} on <{tag}>"
             assert name != "style", f"inline style on <{tag}>"
-    assert [a.get("type") for a in s.scripts] == ["module"] and all(a.get("src", "").startswith("/js/") for a in s.scripts)
+    modules = [a for a in s.scripts if a.get("type") == "module"]
+    assert len(modules) == 1 and modules[0].get("src", "").startswith("/js/pages/")
+    for other in (a for a in s.scripts if a.get("type") != "module"):
+        # the only other scripts allowed: the tiny theme script (our own file) and our own copy of a library from /vendor/
+        assert other.get("src") == "/js/theme-init.js" or other.get("src", "").startswith("/vendor/"), other
+        assert "integrity" not in other and "type" not in other
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -311,8 +317,69 @@ def test_javascript_imports_only_files_that_exist(path):
 
 def test_every_page_runs_its_own_script():
     for page in PAGES:
-        script = scan(page).scripts[0]["src"]
-        assert (FRONTEND / script.lstrip("/")).is_file()
+        module = [a for a in scan(page).scripts if a.get("type") == "module"][0]["src"]
+        assert (FRONTEND / module.lstrip("/")).is_file()
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_every_page_sets_its_theme_before_anything_is_drawn(page):
+    """theme-init.js must run in the <head> before the stylesheet, or the page would flash the wrong colours."""
+    html = (FRONTEND / page).read_text(encoding="utf-8")
+    head = html.split("</head>")[0]
+    assert "/js/theme-init.js" in head and head.index("/js/theme-init.js") < head.index("/css/main.css"), page
+
+
+def test_the_theme_script_only_reads_the_theme_cookie_and_touches_nothing_else():
+    code = (FRONTEND / "js" / "theme-init.js").read_text(encoding="utf-8")
+    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+    assert "novamind_theme" in code and "data-theme" in code
+    for forbidden in ("fetch(", "XMLHttpRequest", "localStorage", "innerHTML", "eval(", "access_token", "csrf"):
+        assert forbidden not in code
+    assert code.count("document.cookie") == 1                                    # it reads the cookies once ...
+    assert "novamind_theme=(light|dark)" in code                                # ... and only takes this one, with only these two values
+
+
+def test_the_theme_choice_is_a_harmless_cookie_and_both_themes_are_defined_in_the_stylesheet():
+    code = (FRONTEND / "js" / "theme.js").read_text(encoding="utf-8")
+    assert 'const COOKIE = "novamind_theme"' in code and "${COOKIE}=${mode}" in code and "SameSite=Lax" in code and "max-age" in code
+    assert re.search(r"mode !== \"light\" && mode !== \"dark\"", code)               # nothing but "light" or "dark" is ever saved
+    css = (FRONTEND / "css" / "main.css").read_text(encoding="utf-8")
+    assert ':root[data-theme="dark"]' in css and ':root:not([data-theme="light"])' in css and "prefers-color-scheme: dark" in css
+    dark_a = css.split(':root:not([data-theme="light"]) {')[1].split("}")[0]
+    dark_b = css.split(':root[data-theme="dark"] {')[1].split("}")[0]
+    tokens = lambda block: sorted(re.findall(r"(--[a-z0-9-]+):\s*([^;]+);", block))
+    assert tokens(dark_a) == tokens(dark_b), "the two dark blocks must hold exactly the same colours"
+
+
+@pytest.mark.parametrize("name", ["--bg", "--surface", "--surface-2", "--border", "--text", "--muted", "--primary", "--primary-hover",
+                                  "--primary-soft", "--on-primary", "--success", "--warning", "--danger", "--info"])
+def test_every_colour_exists_in_both_themes(name):
+    css = (FRONTEND / "css" / "main.css").read_text(encoding="utf-8")
+    light = css.split(":root {")[1].split("}")[0]
+    dark = css.split(':root[data-theme="dark"] {')[1].split("}")[0]
+    assert name + ":" in light and name + ":" in dark
+
+
+def _contrast(foreground, background):
+    def luminance(hex_color):
+        channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    high, low = sorted([luminance(foreground), luminance(background)], reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("theme_block", ["light", "dark"])
+def test_the_colours_are_readable_in_both_themes(theme_block):
+    """WCAG AA: 4.5 to 1 for normal text. Checks the pairs people actually read."""
+    css = (FRONTEND / "css" / "main.css").read_text(encoding="utf-8")
+    block = css.split(":root {")[1].split("}")[0] if theme_block == "light" else css.split(':root[data-theme="dark"] {')[1].split("}")[0]
+    c = dict(re.findall(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6});", block))
+    pairs = [("--text", "--bg"), ("--text", "--surface"), ("--muted", "--surface"), ("--muted", "--bg"), ("--muted", "--surface-2"),
+             ("--on-primary", "--primary"), ("--on-primary", "--primary-hover"), ("--primary", "--surface"), ("--primary", "--primary-soft"),
+             ("--success", "--success-soft"), ("--warning", "--warning-soft"), ("--danger", "--danger-soft"), ("--info", "--info-soft")]
+    for foreground, background in pairs:
+        assert _contrast(c[foreground], c[background]) >= 4.5, f"{theme_block}: {foreground} on {background} is {_contrast(c[foreground], c[background]):.2f}"
 
 
 # ======================================== the contract between the pages and the API ==
@@ -365,3 +432,16 @@ def test_the_menu_only_lists_pages_that_exist_and_admin_pages_are_marked():
     assert len(entries) >= 5 and all((FRONTEND / e.lstrip("/")).is_file() for e in entries)
     assert re.search(r"/upload\.html\"[^}]*roles:\s*\[\"Admin\"\]", layout)     # the upload page is for Admin only
     assert "adminOnly: true" in (FRONTEND / "js" / "pages" / "upload.js").read_text(encoding="utf-8")
+    assert re.search(r"/analytics\.html\"[^}]*roles:\s*\[\"Admin\"\]", layout)            # so is the analytics page
+    assert "adminOnly: true" in (FRONTEND / "js" / "pages" / "analytics.js").read_text(encoding="utf-8")
+    for page in ("users", "history", "audit"):                                                # and the Phase 13 pages
+        assert re.search(rf"/{page}\.html\"[^}}]*roles:\s*\[\"Admin\"\]", layout), page
+        assert "adminOnly: true" in (FRONTEND / "js" / "pages" / f"{page}.js").read_text(encoding="utf-8"), page
+
+
+def test_the_chart_library_is_our_own_copy_and_is_served_correctly(client):
+    r = client.get("/vendor/chart.umd.min.js")
+    assert r.status_code == 200 and r.mimetype == "text/javascript"
+    assert b"Chart.js v4" in r.data[:200] and b"MIT License" in r.data[:300]
+    assert (FRONTEND / "vendor" / "chartjs-LICENSE.txt").is_file()
+    assert client.get("/vendor/chartjs-LICENSE.txt").status_code == 404           # .txt is not a served type: it is only for humans on disk

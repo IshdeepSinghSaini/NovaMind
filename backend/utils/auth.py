@@ -16,7 +16,7 @@ How it works on EVERY protected request:
 from functools import wraps
 
 from flask import g, jsonify
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
 
 from database import get_db
 from models import User
@@ -34,6 +34,10 @@ def _load_current_user():
 
     user = get_db().get(User, user_id)
     if user is None or not user.is_active:
+        return None
+    # A token issued before the last password change is no longer valid (the old password's sessions end).
+    # Tokens carry whole seconds, so compare whole seconds: a token made in the same second is accepted.
+    if user.password_changed_at is not None and get_jwt().get("iat", 0) < int(user.password_changed_at.timestamp()):
         return None
     return user
 

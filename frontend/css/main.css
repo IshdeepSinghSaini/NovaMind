@@ -1,20 +1,21 @@
 /* ==========================================================================
    NovaMind design system. One file, used by every page.
    - Colors, spacing and sizes are CSS variables ("tokens") at the top.
-   - Dark mode follows the computer's setting (prefers-color-scheme).
+   - Light and dark themes: the computer's setting by default, or the person's choice (the theme button).
    - Below 900px wide the sidebar becomes a slide-in drawer.
    ========================================================================== */
 
 :root {
-  --bg: #f4f6fb;
+  color-scheme: light;
+  --bg: #f3f7f6;
   --surface: #ffffff;
-  --surface-2: #eef1f8;
-  --border: #d9dfec;
-  --text: #182033;
-  --muted: #566480;
-  --primary: #3555d6;
-  --primary-hover: #2a45b3;
-  --primary-soft: #e6ebff;
+  --surface-2: #ebf2f1;
+  --border: #d4e0de;
+  --text: #14201f;
+  --muted: #4f625e;
+  --primary: #097468;
+  --primary-hover: #075e55;
+  --primary-soft: #dcf3ef;
   --on-primary: #ffffff;
   --success: #17703f;
   --success-soft: #def5e7;
@@ -22,8 +23,8 @@
   --warning-soft: #fff0d0;
   --danger: #b42323;
   --danger-soft: #fde6e6;
-  --info: #0b6577;
-  --info-soft: #dff3f7;
+  --info: #1a5fb4;
+  --info-soft: #e3eefc;
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 6px 18px rgba(16, 24, 40, .06);
@@ -32,28 +33,54 @@
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
 
+/* Dark theme. It is written twice on purpose (CSS cannot share one block between a media query and an
+   attribute): once for "the computer is in dark mode and the person has not chosen", once for "the person
+   pressed the button" (data-theme="dark", set by theme-init.js before the page is drawn). */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1420;
-    --surface: #171e2e;
-    --surface-2: #1f2840;
-    --border: #2b3550;
-    --text: #e8ecf6;
-    --muted: #9aa8c7;
-    --primary: #7b93ff;
-    --primary-hover: #95a8ff;
-    --primary-soft: #232e55;
-    --on-primary: #0f1420;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0d1416;
+    --surface: #152022;
+    --surface-2: #1c2b2d;
+    --border: #2a3d3f;
+    --text: #e6f0ee;
+    --muted: #9bb0ac;
+    --primary: #3fd0bf;
+    --primary-hover: #6adfd1;
+    --primary-soft: #12332f;
+    --on-primary: #08201c;
     --success: #5fd391;
     --success-soft: #16342a;
     --warning: #f0b45a;
     --warning-soft: #3a2d12;
     --danger: #ff8585;
     --danger-soft: #3d1c1f;
-    --info: #67d0e4;
-    --info-soft: #12313a;
+    --info: #8ab4f8;
+    --info-soft: #172a45;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .35);
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1416;
+  --surface: #152022;
+  --surface-2: #1c2b2d;
+  --border: #2a3d3f;
+  --text: #e6f0ee;
+  --muted: #9bb0ac;
+  --primary: #3fd0bf;
+  --primary-hover: #6adfd1;
+  --primary-soft: #12332f;
+  --on-primary: #08201c;
+  --success: #5fd391;
+  --success-soft: #16342a;
+  --warning: #f0b45a;
+  --warning-soft: #3a2d12;
+  --danger: #ff8585;
+  --danger-soft: #3d1c1f;
+  --info: #8ab4f8;
+  --info-soft: #172a45;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .35);
 }
 
 * { box-sizing: border-box; }
@@ -97,6 +124,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .user-card .name { font-weight: 600; overflow-wrap: anywhere; }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: none; }
+.topbar .grow { flex: 1; }
 .content { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 28px 48px; }
 .content.flush { max-width: none; padding: 0; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
@@ -203,7 +231,8 @@ td.actions-cell { white-space: nowrap; text-align: right; }
 .toast { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--text); color: var(--bg); box-shadow: var(--shadow); font-weight: 500; }
 .toast-error { background: var(--danger); color: #fff; }
 .toast-success { background: var(--success); color: #fff; }
-@media (prefers-color-scheme: dark) { .toast-error, .toast-success { color: #0f1420; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast-error, :root:not([data-theme="light"]) .toast-success { color: #0d1416; } }
+:root[data-theme="dark"] .toast-error, :root[data-theme="dark"] .toast-success { color: #0d1416; }
 
 /* ---------- dialogs ---------- */
 dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 0; width: min(92vw, 560px); box-shadow: var(--shadow); }
@@ -240,3 +269,8 @@ dl.details dd { margin: 0; overflow-wrap: anywhere; }
 dl.details + .actions, .alert + dl.details { margin-top: 16px; }
 .alert + dl.details { margin-top: 0; }
 dl.details { margin-bottom: 16px; }
+
+/* ---------- theme button ---------- */
+.theme-corner { position: fixed; top: 14px; right: 14px; z-index: 20; }
+.user-card .user-actions { display: flex; gap: 8px; }
+.user-card .user-actions .btn:first-child { flex: 1; }

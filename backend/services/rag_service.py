@@ -3,6 +3,8 @@ rag_service.py - The complete flow: a question goes in, a cited answer (or a saf
 
     1. CLEAN        tidy the question (empty or too long -> InvalidQuery, the API answers 400)
     2. GUARD        a question that tries to give the AI orders is BLOCKED. The AI is never called.
+    2b. FOLLOW-UP   in an existing chat, an incomplete question ("And for new joiners?") is rewritten into a
+                    full one with one small extra AI call (rag/followup.py). Any problem: use the original.
     3. RETRIEVE     the permission-checked chunks (retrieval_service: two permission layers + relevance gate)
     4. QUARANTINE   a chunk containing hidden AI-orders is left out of the prompt
     5. NOTHING?     no usable chunk -> "I could not find sufficient information ..."  (AI NOT called)
@@ -23,7 +25,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
+from config import Config
 from models import QueryLog
+from rag import followup as followup_module
 from rag import prompt_guard
 from rag.answer_format import tidy_answer
 from rag.citation_service import build_citations, unverified_numbers
@@ -47,6 +51,7 @@ class RagAnswer:
     model: Optional[str] = None
     retrieval: Optional[dict] = None
     grounding: Optional[dict] = None
+    followup: Optional[dict] = None      # what happened to a follow-up question: skipped / rewritten / failed ...
     response_time_ms: int = 0
     error_kind: Optional[str] = None
 
@@ -60,6 +65,7 @@ class RagAnswer:
             "model": self.model,
             "retrieval": self.retrieval,
             "grounding": self.grounding,
+            "followup": self.followup,
             "response_time_ms": self.response_time_ms,
         }
         if self.status == "error":
@@ -67,11 +73,12 @@ class RagAnswer:
         return data
 
 
-def _log_query(db, user, question, status, retrieval_count, top_score, response_ms, conversation_id):
+def _log_query(db, user, question, status, retrieval_count, top_score, response_ms, conversation_id, search_text=None):
     """Write the question to query_logs. A logging problem must never break the answer."""
     try:
         db.add(QueryLog(
             user_id=user.id, conversation_id=conversation_id, query_text=question[:2000],
+            search_text=search_text[:2000] if search_text else None,
             retrieval_count=retrieval_count, top_score=top_score, response_status=status,
             response_time_ms=response_ms,
         ))
@@ -94,15 +101,20 @@ def _retrieval_summary(found, sent, quarantined):
     }
 
 
-def answer_question(db, user, question, *, top_k=None, llm=None, store=None, conversation_id=None):
-    """Run the whole flow (see the top of this file). Returns a RagAnswer."""
+def answer_question(db, user, question, *, top_k=None, llm=None, store=None, conversation_id=None, history=None):
+    """
+    Run the whole flow (see the top of this file). Returns a RagAnswer.
+    history = the earlier (question, answer) pairs of THIS user's conversation, oldest first (or None).
+    """
     started = time.perf_counter()
     question = normalize_query(question)               # may raise InvalidQuery
+    search_question, followup = question, None         # what is searched for (changes for a rewritten follow-up)
 
     def finish(answer, retrieval_count=0, top_score=None):
         answer.response_time_ms = int((time.perf_counter() - started) * 1000)
-        _log_query(db, user, question, answer.status, retrieval_count, top_score,
-                   answer.response_time_ms, conversation_id)
+        answer.followup = followup.to_dict() if followup else None
+        _log_query(db, user, question, answer.status, retrieval_count, top_score, answer.response_time_ms,
+                   conversation_id, search_text=search_question if search_question != question else None)
         return answer
 
     # 2. an attack in the question itself: stop before anything else happens
@@ -112,8 +124,22 @@ def answer_question(db, user, question, *, top_k=None, llm=None, store=None, con
                          details={"patterns": patterns, "question": question[:200]})
         return finish(RagAnswer(question, "blocked", BLOCKED_MESSAGE, reason="unsafe_question"))
 
+    # 2b. a follow-up ("And for new joiners?") becomes a full question, using the earlier chat. The user's own
+    #     words were already checked above; the rewrite is checked again inside followup.py. Any problem
+    #     means: search with the original question.
+    if history and Config.FOLLOWUP_ENABLED:
+        if followup_module.needs_rewrite(question):
+            followup = followup_module.rewrite_question(question, history, llm)
+            if followup.status == "rewritten":
+                search_question = followup.question
+            elif followup.status == "rejected":
+                audit.log_action(db, audit.FOLLOWUP_REWRITE_REJECTED, user_id=user.id, resource_type="question",
+                                 details={"reason": followup.reason, "question": question[:200]})
+        else:
+            followup = followup_module.FollowupResult("skipped", reason="complete_question")
+
     # 3. permission-checked, relevant chunks
-    found = retrieve(db, user, question, top_k=top_k, store=store)
+    found = retrieve(db, user, search_question, top_k=top_k, store=store)
 
     # 4. leave out chunks that carry hidden orders for the AI
     usable, poisoned = [], {}
@@ -140,7 +166,7 @@ def answer_question(db, user, question, *, top_k=None, llm=None, store=None, con
             len(found.chunks), found.top_score)
 
     # 6. ask the AI
-    prompt, included = build_user_prompt(question, usable)
+    prompt, included = build_user_prompt(search_question, usable)
     summary = _retrieval_summary(found, len(included), quarantined)
     try:
         reply = (llm or get_llm()).generate_json(SYSTEM_PROMPT, prompt, RESPONSE_SCHEMA)
@@ -176,7 +202,7 @@ def answer_question(db, user, question, *, top_k=None, llm=None, store=None, con
     clean = tidy_answer(clean)                          # one-line "- a - b" lists become real list lines
 
     # 8. citations from the chunks we really sent
-    citations, inferred = build_citations(included, sources, f"{question} {clean}")
+    citations, inferred = build_citations(included, sources, f"{search_question} {clean}")
     grounding = {"unverified_numbers": unverified_numbers(clean, included), "citations_inferred": inferred}
 
     return finish(RagAnswer(question, "answered", clean, citations=citations, model=reply.model,

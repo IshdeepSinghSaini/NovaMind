@@ -71,7 +71,10 @@ class LLMProvider:
 
     name = "base"
 
-    def generate_json(self, system_prompt, user_prompt, schema) -> LLMResult:
+    def generate_json(self, system_prompt, user_prompt, schema, *, total_timeout=None, max_retries=None,
+                      max_output_tokens=None) -> LLMResult:
+        """The optional limits are for small side jobs (like rewriting a follow-up question) that must
+        not be allowed to take as long as a full answer. None means "use the normal setting"."""
         raise NotImplementedError
 
 
@@ -86,19 +89,21 @@ class GeminiProvider(LLMProvider):
 
     # ---------------------------------------------------------------- public --
 
-    def generate_json(self, system_prompt, user_prompt, schema) -> LLMResult:
+    def generate_json(self, system_prompt, user_prompt, schema, *, total_timeout=None, max_retries=None,
+                      max_output_tokens=None) -> LLMResult:
         if not self.api_key or self.api_key == "your-gemini-key-here":
             raise LLMError("The AI service is not configured: GEMINI_API_KEY is missing in the .env file.", "config")
 
         models = [self.model] + ([self.fallback_model] if self.fallback_model and self.fallback_model != self.model else [])
         # One overall time limit for ALL tries and BOTH models: the user never waits minutes
-        deadline = _now() + Config.LLM_TOTAL_TIMEOUT_SECONDS
+        deadline = _now() + (Config.LLM_TOTAL_TIMEOUT_SECONDS if total_timeout is None else total_timeout)
+        limits = {"max_retries": max_retries, "max_output_tokens": max_output_tokens}
         last_error = None
         for model in models:
             if last_error is not None and _now() >= deadline:
                 break                                # no time left for the backup model
             try:
-                return self._call_with_retries(model, system_prompt, user_prompt, schema, deadline)
+                return self._call_with_retries(model, system_prompt, user_prompt, schema, deadline, **limits)
             except LLMError as error:
                 last_error = error
                 if error.kind not in _FALLBACK:      # 'config' and 'blocked' end here
@@ -109,11 +114,11 @@ class GeminiProvider(LLMProvider):
 
     # --------------------------------------------------------------- internal --
 
-    def _call_with_retries(self, model, system_prompt, user_prompt, schema, deadline):
-        attempts = 1 + max(0, Config.LLM_MAX_RETRIES)
+    def _call_with_retries(self, model, system_prompt, user_prompt, schema, deadline, max_retries=None, max_output_tokens=None):
+        attempts = 1 + max(0, Config.LLM_MAX_RETRIES if max_retries is None else max_retries)
         for attempt in range(1, attempts + 1):
             try:
-                result = self._call_once(model, system_prompt, user_prompt, schema, deadline)
+                result = self._call_once(model, system_prompt, user_prompt, schema, deadline, max_output_tokens)
                 result.attempts = attempt
                 return result
             except LLMError as error:
@@ -125,7 +130,7 @@ class GeminiProvider(LLMProvider):
                 log.warning("Gemini %s attempt %d failed (%s); retrying in %.1fs", model, attempt, error.kind, pause)
                 _sleep(pause)
 
-    def _call_once(self, model, system_prompt, user_prompt, schema, deadline):
+    def _call_once(self, model, system_prompt, user_prompt, schema, deadline, max_output_tokens=None):
         remaining = deadline - _now()
         if remaining <= 0:
             raise LLMError("The AI service took too long to answer.", "unavailable")
@@ -134,7 +139,7 @@ class GeminiProvider(LLMProvider):
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {
                 "temperature": Config.LLM_TEMPERATURE,
-                "maxOutputTokens": Config.LLM_MAX_OUTPUT_TOKENS,
+                "maxOutputTokens": Config.LLM_MAX_OUTPUT_TOKENS if max_output_tokens is None else max_output_tokens,
                 "responseMimeType": "application/json",
                 "responseSchema": schema,
             },

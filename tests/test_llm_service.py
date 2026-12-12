@@ -331,3 +331,43 @@ def test_the_provider_reads_its_settings_from_the_config(monkeypatch):
     p = GeminiProvider()
     assert (p.api_key, p.model, p.fallback_model) == ("abc", "m-main", "m-backup")
     assert json.loads(json.dumps(RESPONSE_SCHEMA))["required"] == ["can_answer", "answer", "sources"]
+
+
+# ====================================================== per-call limits (follow-up rewrite) ==
+
+def test_a_small_job_can_ask_for_fewer_output_tokens(net):
+    net.script = [FakeResponse(200, reply())]
+    provider().generate_json("S", "U", RESPONSE_SCHEMA, max_output_tokens=256)
+    assert net.calls[0]["json"]["generationConfig"]["maxOutputTokens"] == 256
+
+
+def test_without_the_limits_nothing_changes(net):
+    net.script = [FakeResponse(200, reply())]
+    provider().generate_json("S", "U", RESPONSE_SCHEMA, total_timeout=None, max_retries=None, max_output_tokens=None)
+    assert net.calls[0]["json"]["generationConfig"]["maxOutputTokens"] == Config.LLM_MAX_OUTPUT_TOKENS
+
+
+def test_a_small_job_can_use_fewer_retries(net):
+    net.script = [http(503)]
+    with pytest.raises(LLMError):
+        provider().generate_json("S", "U", RESPONSE_SCHEMA, max_retries=0)
+    assert models_called(net) == ["primary", "backup"] and net.sleeps == []            # one try each, no waiting
+    net.calls.clear()
+    with pytest.raises(LLMError):
+        provider().generate_json("S", "U", RESPONSE_SCHEMA, max_retries=1)
+    assert models_called(net) == ["primary", "primary", "backup", "backup"]
+
+
+def test_a_small_job_gets_its_own_shorter_total_time(monkeypatch):
+    calls = slow_network(monkeypatch, seconds_per_call=4)
+    with pytest.raises(LLMError):
+        provider().generate_json("S", "U", RESPONSE_SCHEMA, total_timeout=10, max_retries=2)
+    assert len(calls) == 3                                                         # 3 x 4 s plus pauses: the 10 s are gone
+    assert all(c["timeout"][1] <= 10 for c in calls)                              # no request may wait past the small budget
+
+
+def test_a_zero_time_budget_never_calls_the_network(net):
+    net.script = [FakeResponse(200, reply())]
+    with pytest.raises(LLMError):
+        provider().generate_json("S", "U", RESPONSE_SCHEMA, total_timeout=0)
+    assert net.calls == []
